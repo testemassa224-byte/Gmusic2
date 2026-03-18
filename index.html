@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Music Player Pro</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --bg: #ffffff; --blue: #007AFF; --text: #1d1d1f; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: var(--bg); font-family: sans-serif; overflow: hidden; height: 100vh; }
+
+        /* Menu Lateral */
+        .menu-btn { position: absolute; top: 20px; left: 20px; font-size: 1.5rem; z-index: 100; padding: 10px; }
+        .sidebar { 
+            position: fixed; top: 0; left: -100%; width: 280px; height: 100%; 
+            background: #fff; z-index: 200; transition: 0.4s; padding: 60px 20px;
+            box-shadow: 10px 0 30px rgba(0,0,0,0.1); display: flex; flex-direction: column;
+        }
+        .sidebar.active { left: 0; }
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.3); display: none; z-index: 150; }
+        .overlay.active { display: block; }
+
+        /* Botão Todas as Músicas */
+        .btn-lista { background: #f5f5f7; padding: 15px; border-radius: 12px; font-weight: bold; color: var(--blue); cursor: pointer; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+        #playlist { list-style: none; overflow-y: auto; flex-grow: 1; display: none; }
+        #playlist.show { display: block; }
+        #playlist li { padding: 15px 10px; border-bottom: 1px solid #f2f2f2; font-size: 0.9rem; cursor: pointer; }
+
+        /* Player */
+        .player { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; padding: 40px 20px; }
+        .cover { width: 260px; height: 260px; background: #f5f5f7; border-radius: 40px; display: flex; align-items: center; justify-content: center; box-shadow: 0 15px 30px rgba(0,0,0,0.05); }
+        .cover i { font-size: 80px; color: #d2d2d7; }
+        .track-info { text-align: center; }
+        .waves { display: flex; gap: 5px; height: 30px; align-items: center; }
+        .bar { width: 4px; height: 6px; background: var(--blue); border-radius: 2px; }
+        .playing .bar { animation: anim 0.6s infinite alternate; }
+        @keyframes anim { from { height: 6px; } to { height: 30px; } }
+
+        /* Controles */
+        .controls { display: flex; width: 100%; max-width: 320px; justify-content: space-between; align-items: center; }
+        .c-btn { background: none; border: none; font-size: 1.4rem; color: var(--text); padding: 10px; }
+        .play-btn { width: 70px; height: 70px; background: var(--text); color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; }
+    </style>
+</head>
+<body>
+
+    <div class="menu-btn" onclick="toggleM()"><i class="fas fa-bars"></i></div>
+    <div class="overlay" id="over" onclick="toggleM()"></div>
+
+    <div class="sidebar" id="side">
+        <div class="btn-lista" onclick="document.getElementById('playlist').classList.toggle('show')">
+            <i class="fas fa-list"></i> Todas as Músicas
+        </div>
+        <ul id="playlist"></ul>
+    </div>
+
+    <div class="player">
+        <div class="cover"><i class="fas fa-music"></i></div>
+        <div class="track-info">
+            <h2 id="t-name">Selecionar Música</h2>
+        </div>
+        <div class="waves" id="wv">
+            <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+        </div>
+        <div class="controls">
+            <button class="c-btn"><i class="fas fa-shuffle"></i></button>
+            <button class="c-btn" onclick="pula(-1)"><i class="fas fa-step-backward"></i></button>
+            <div class="play-btn" onclick="play()"><i class="fas fa-play" id="p-icon"></i></div>
+            <button class="c-btn" onclick="pula(1)"><i class="fas fa-step-forward"></i></button>
+            <button class="c-btn"><i class="fas fa-redo"></i></button>
+        </div>
+    </div>
+
+    <script>
+        let toca = false; let lista = []; let idx = -1;
+
+        function toggleM() { 
+            document.getElementById('side').classList.toggle('active');
+            document.getElementById('over').classList.toggle('active');
+        }
+
+        function play() {
+            if(idx === -1) return;
+            toca = !toca;
+            document.getElementById('p-icon').className = toca ? 'fas fa-pause' : 'fas fa-play';
+            document.getElementById('wv').classList.toggle('playing', toca);
+        }
+
+        function tocar(i) {
+            if(i < 0 || i >= lista.length) return;
+            idx = i; toca = true;
+            const path = lista[i];
+            document.getElementById('t-name').innerText = path.split('/').pop();
+            document.getElementById('p-icon').className = 'fas fa-pause';
+            document.getElementById('wv').classList.add('playing');
+            if(window.AppInventor) window.AppInventor.setWebViewString(path);
+            if(document.getElementById('side').classList.contains('active')) toggleM();
+        }
+
+        function pula(n) { tocar(idx + n); }
+
+        window.atualizarListaMusicas = function(dados) {
+            // PROTEÇÃO: Se não houver dados, não faz nada e evita o erro 909
+            if(!dados || dados.trim() === "") return; 
+            
+            lista = dados.split(',').filter(x => x.trim().length > 1);
+            const ui = document.getElementById('playlist');
+            ui.innerHTML = "";
+            lista.forEach((m, i) => {
+                let li = document.createElement('li');
+                li.innerText = m.split('/').pop();
+                li.onclick = () => tocar(i);
+                ui.appendChild(li);
+            });
+        };
+    </script>
+</body>
+</html>
